@@ -12,7 +12,10 @@ WORKERS = {"integrated_ai_smoke", "bundled_export_onnx_cut", "auto_annotation_wo
 def restore_worker_stdio() -> None:
     """Windowed builds may set sys.std* to None despite redirected child pipes."""
     for name, descriptor, mode in (("stdin", 0, "r"), ("stdout", 1, "w"), ("stderr", 2, "w")):
-        if getattr(sys, name) is not None:
+        existing = getattr(sys, name)
+        if existing is not None:
+            if name != "stdin" and hasattr(existing, "reconfigure"):
+                existing.reconfigure(encoding="utf-8", errors="replace")
             continue
         try:
             stream = open(descriptor, mode, encoding="utf-8", closefd=False)

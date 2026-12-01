@@ -27,9 +27,10 @@ def main():
         assert _find_yolo_python() == Path(sys.executable).resolve(), "AI runtime selected an external Python"
         if getattr(sys, "frozen", False):
             import ultralytics
-            runtime_root = Path(sys._MEIPASS).resolve()
+            runtime_root = (Path(sys.executable).resolve().parents[1] if sys.platform == "darwin"
+                            else Path(sys._MEIPASS).resolve())
             for module in (torch, torchvision, onnx, ort, ultralytics):
-                assert Path(module.__file__).resolve().is_relative_to(runtime_root), f"External library: {module.__name__}"
+                assert Path(module.__file__).resolve().is_relative_to(runtime_root), f"External library: {module.__name__} at {module.__file__}"
         torch.set_num_threads(2)
         image = folder / "sample.png"
         Image.fromarray(np.zeros((64, 64, 3), dtype=np.uint8)).save(image)

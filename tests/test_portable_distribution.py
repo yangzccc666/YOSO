@@ -96,6 +96,17 @@ class PortableDistributionTests(unittest.TestCase):
             self.assertIs(sys.stdin, stream)
             self.assertEqual(opened.call_count, 3)
 
+    def test_existing_worker_streams_switch_to_utf8(self):
+        import io
+        output = io.TextIOWrapper(io.BytesIO(), encoding="ascii")
+        error = io.TextIOWrapper(io.BytesIO(), encoding="ascii")
+        with patch.object(sys, "stdout", output), patch.object(sys, "stderr", error):
+            restore_worker_stdio()
+            self.assertEqual(output.encoding, "utf-8")
+            output.write("中文模型")
+            output.flush()
+            self.assertEqual(output.buffer.getvalue().decode("utf-8"), "中文模型")
+
     def test_dependency_report_is_honest_about_missing_and_external_packages(self):
         with patch("backend.distribution.module_present", return_value=False), \
              patch("backend.video_clip._find_ffmpeg", return_value="bundled-ffmpeg"), \
