@@ -13,7 +13,7 @@ from backend.jetson_onnx_export import _configuration, run_jetson_onnx_export
 class JetsonOnnxExportTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary = tempfile.TemporaryDirectory()
-        self.root = Path(self.temporary.name)
+        self.root = Path(self.temporary.name).resolve()
         self.weights = self.root / "best.pt"
         self.weights.write_bytes(b"weights")
         self.python = self.root / "python"
