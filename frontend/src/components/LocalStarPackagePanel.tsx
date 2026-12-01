@@ -121,7 +121,7 @@ export function LocalStarPackagePanel(props: Props) {
       <details className="package-advanced">
         <summary><span><icons.Settings size={20} /><strong>高级打包配置</strong></span><em>已按当前 trt.toml 设置常用默认值</em><icons.ChevronRight size={18} /></summary>
         <div className="calibration-form">
-          <label className="wide"><span>package_tool 路径</span><input value={String(parameter('package_tool_path') || '')} onChange={(event) => set('package_tool_path', event.target.value)} /></label>
+          <label className="wide"><span>package_tool 路径（留空使用内置工具）</span><input value={String(parameter('package_tool_path') || '')} onChange={(event) => set('package_tool_path', event.target.value)} /></label>
           <label className="wide"><span>trt.toml 模板路径（可选，留空使用平台内置模板）</span><input value={String(parameter('template_file') || '')} onChange={(event) => set('template_file', event.target.value)} placeholder="无需准备外部 trt.toml；也可指定自定义模板" /></label>
           <label><span>硬件平台</span><input value={String(parameter('hardware_name') || '')} onChange={(event) => set('hardware_name', event.target.value)} /></label>
           <label><span>硬件架构</span><input value={String(parameter('architecture') || '')} onChange={(event) => set('architecture', event.target.value)} /></label>

@@ -19,6 +19,7 @@ from typing import Any
 
 from .handlers import RunContext, register_handler
 from .task_manager import TaskCancelled
+from .bundled_tools import bundled_package_tool, prepare_package_tool
 from .package_template import DEFAULT_TRT_TEMPLATE
 from .package_naming import package_naming_store
 
@@ -263,9 +264,11 @@ def _configuration(context: RunContext) -> dict[str, Any]:
     if not plan or plan.suffix.lower() != ".plan" or not plan.is_file():
         raise ValueError("请选择存在的本地 .plan 模型文件。")
     tool_value = str(context.parameters.get("package_tool_path") or DEFAULT_TOOL).strip()
+    tool = Path(os.path.expandvars(tool_value)).expanduser() if tool_value else bundled_package_tool()
+    if tool is None:
+        raise ValueError("当前安装包尚未内置适配此系统的 STAR 打包工具，请提供对应系统的 package_tool。Linux 程序需在 Linux 上运行。")
     if not tool_value:
-        raise ValueError("请填写当前电脑的 package_tool 路径。")
-    tool = Path(os.path.expandvars(tool_value)).expanduser()
+        tool = prepare_package_tool(tool)
     if not tool.is_file():
         raise ValueError(f"\u6253\u5305\u5de5\u5177\u4e0d\u5b58\u5728\uff1a{tool}")
     if not os.access(tool, os.X_OK):

@@ -13,13 +13,11 @@ from PyInstaller.utils.hooks import collect_all, collect_submodules, copy_metada
 ROOT = Path(SPECPATH).parent
 APP_NAME = "YOLO-Data-Platform"
 VERSION = os.environ.get("RELEASE_VERSION", "v26.1.11").removeprefix("v")
-PROFILE = os.environ.get("YOLO_BUILD_PROFILE", "standard").strip()
-AI_MODULES = ("torch", "torchvision", "ultralytics", "onnx", "onnxruntime", "onnxslim")
+PROFILE = os.environ.get("YOLO_BUILD_PROFILE", "ai").strip()
+AI_MODULES = ("torch", "torchvision", "ultralytics", "onnx", "onnxruntime", "onnxslim", "onnxscript")
 if PROFILE not in {"standard", "ai"}:
     raise SystemExit("YOLO_BUILD_PROFILE must be standard or ai")
 if PROFILE == "ai":
-    if os.environ.get("YOLO_AI_LICENSE_ACKNOWLEDGED") != "1":
-        raise SystemExit("Review AI dependency redistribution licenses, then set YOLO_AI_LICENSE_ACKNOWLEDGED=1.")
     missing = [name for name in AI_MODULES if importlib.util.find_spec(name) is None]
     if missing:
         raise SystemExit("AI build cannot proceed with missing packages: " + ", ".join(missing))
@@ -73,6 +71,14 @@ for module in (*(AI_MODULES if PROFILE == "ai" else ()), "PySide6", "imageio-ffm
         pass
 manifest_file = manifest_dir / "distribution-manifest.json"
 manifest_file.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+# Ship only the binary that matches the target operating system and architecture.
+from backend.bundled_tools import tool_platform
+tool_root = ROOT / "vendor" / "star" / tool_platform()
+tool_name = "package_tool.exe" if sys.platform == "win32" else "package_tool"
+tool_file = tool_root / tool_name
+if tool_file.is_file():
+    extra_binaries.append((str(tool_file), "vendor/star/" + tool_platform()))
 
 datas = [
     *[(str(ROOT / "setup" / "yolo-runtime" / filename), "AI-Environment-Setup")

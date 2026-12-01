@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-WORKERS = {"bundled_export_onnx_cut", "auto_annotation_worker", "local_pt_worker", "model_labels_worker"}
+WORKERS = {"integrated_ai_smoke", "bundled_export_onnx_cut", "auto_annotation_worker", "local_pt_worker", "model_labels_worker"}
 
 
 def restore_worker_stdio() -> None:

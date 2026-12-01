@@ -30,6 +30,7 @@ jobs:
             archive: mac
     runs-on: ${{ matrix.os }}
     env:
+      YOLO_BUILD_PROFILE: ai
       PYTHONUTF8: "1"
       PYTHONIOENCODING: utf-8
       RELEASE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'v26.1.11' }}
@@ -60,8 +61,12 @@ jobs:
           npm test
           npm run build
 
-      - name: Install packaging dependencies
-        run: python -m pip install --upgrade -r requirements-build.txt
+      - name: Install CPU PyTorch on Windows and Linux
+        if: runner.os != 'macOS'
+        run: python -m pip install torch==2.11.0 torchvision==0.26.0 --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install integrated AI and packaging dependencies
+        run: python -m pip install -r requirements-ai.txt
 
       - name: Build matching native Fcitx input plugin
         if: runner.os == 'Linux'
@@ -93,17 +98,31 @@ jobs:
       - name: Smoke-test package on Linux
         if: runner.os == 'Linux'
         shell: bash
-        run: QT_QPA_PLATFORM=offscreen ./dist/YOLO-Data-Platform/YOLO-Data-Platform --check --require-fcitx
+        run: QT_QPA_PLATFORM=offscreen ./dist/YOLO-Data-Platform/YOLO-Data-Platform --check --require-fcitx --require-ai
 
       - name: Smoke-test package on Windows
         if: runner.os == 'Windows'
         shell: pwsh
-        run: ./dist/YOLO-Data-Platform/YOLO-Data-Platform.exe --check
+        run: ./dist/YOLO-Data-Platform/YOLO-Data-Platform.exe --check --require-ai
 
       - name: Smoke-test package on macOS
         if: runner.os == 'macOS'
         shell: bash
-        run: ./dist/YOLO-Data-Platform.app/Contents/MacOS/YOLO-Data-Platform --check
+        run: ./dist/YOLO-Data-Platform.app/Contents/MacOS/YOLO-Data-Platform --check --require-ai
+
+      - name: Test packaged AI without external Python
+        shell: bash
+        env:
+          PROCESSING_VIEW_CONFIG_DIR: ${{ runner.temp }}/yoso-smoke-config
+        run: |
+          if [[ "${{ runner.os }}" == "Windows" ]]; then
+            app="./dist/YOLO-Data-Platform/YOLO-Data-Platform.exe"
+          elif [[ "${{ runner.os }}" == "macOS" ]]; then
+            app="./dist/YOLO-Data-Platform.app/Contents/MacOS/YOLO-Data-Platform"
+          else
+            app="./dist/YOLO-Data-Platform/YOLO-Data-Platform"
+          fi
+          "$app" --internal-worker integrated_ai_smoke
 
       - name: Create Linux archive
         if: matrix.archive == 'tar'

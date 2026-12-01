@@ -99,7 +99,8 @@ class PortableDistributionTests(unittest.TestCase):
     def test_dependency_report_is_honest_about_missing_and_external_packages(self):
         with patch("backend.distribution.module_present", return_value=False), \
              patch("backend.video_clip._find_ffmpeg", return_value="bundled-ffmpeg"), \
-             patch("backend.distribution.shutil.which", return_value=None):
+             patch("backend.distribution.shutil.which", return_value=None), \
+             patch("backend.bundled_tools.bundled_package_tool", return_value=None):
             report = dependency_report()
         checks = {row["name"]: row for row in report["checks"]}
         self.assertEqual(checks["本地 PT / ONNX 推理／反向标注／YOLO26 导出"]["status"], "missing")
@@ -107,11 +108,9 @@ class PortableDistributionTests(unittest.TestCase):
         self.assertIn("不自动安装", report["note"])
         json.dumps(report, ensure_ascii=False)
 
-    def test_ai_build_rejects_no_license_acknowledgement_or_missing_packages(self):
+    def test_ai_build_requires_complete_dependencies(self):
         spec = Path(__file__).resolve().parents[1] / "packaging/yolo_data_platform.spec"
-        with patch.dict(os.environ, {"YOLO_BUILD_PROFILE": "ai", "YOLO_AI_LICENSE_ACKNOWLEDGED": ""}), self.assertRaisesRegex(SystemExit, "licenses"):
-            runpy.run_path(str(spec), init_globals={"SPECPATH": str(spec.parent)})
-        with patch.dict(os.environ, {"YOLO_BUILD_PROFILE": "ai", "YOLO_AI_LICENSE_ACKNOWLEDGED": "1"}), \
+        with patch.dict(os.environ, {"YOLO_BUILD_PROFILE": "ai"}), \
              patch("importlib.util.find_spec", return_value=None), self.assertRaisesRegex(SystemExit, "missing packages"):
             runpy.run_path(str(spec), init_globals={"SPECPATH": str(spec.parent)})
 

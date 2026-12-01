@@ -10,7 +10,7 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 
-AI_MODULES = ("torch", "torchvision", "ultralytics", "onnx", "onnxruntime", "onnxslim")
+AI_MODULES = ("torch", "torchvision", "ultralytics", "onnx", "onnxruntime", "onnxslim", "onnxscript")
 
 
 def module_present(name: str) -> bool:
@@ -47,7 +47,11 @@ def dependency_report() -> dict[str, Any]:
     add("本地 PT / ONNX 推理／反向标注／YOLO26 导出", "missing" if missing_ai else "detected",
         "当前进程缺少：" + "、".join(missing_ai) + "。可配置独立 AI Python，或使用经过验证的 AI 集成构建。" if missing_ai else
         "已发现 AI 库；这不代表模型兼容性、GPU 或导出结果已经验证。")
-    add("STAR 第三方打包工具", "external", "仍需匹配操作系统的 package_tool；当前分发源码不含该第三方二进制，不能宣称此功能零配置。")
+    from .bundled_tools import bundled_package_tool
+    tool = bundled_package_tool()
+    add("STAR 第三方打包工具", "detected" if tool else "external",
+        f"已内置当前系统的打包工具：{tool}" if tool else
+        "此系统尚无内置 package_tool，需要厂商提供匹配系统的程序。")
     add("经典 YOLOv5 导出", "external", "依赖与权重匹配的 YOLOv5 源码及环境；不是平台开发者的固定路径。")
     add("Docker ONNX 量化", "external", "Docker 命令已找到；仍需 EasyONNXQuant 容器／授权安装包。" if shutil.which("docker") else
         "尚未找到 Docker；还需要独立的 EasyONNXQuant 容器／授权安装包。")

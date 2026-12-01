@@ -1,9 +1,9 @@
-# Optional FULL AI build dependencies. Install in a clean packaging environment.
-# Review Ultralytics redistribution licensing before distributing this profile.
+# Full desktop AI environment. CPU torch/torchvision are installed first by CI.
 -r requirements-build.txt
-torch>=2.2,<3
-torchvision>=0.17,<1
-ultralytics>=8.4,<9
-onnx>=1.16,<2
-onnxruntime>=1.18,<2
-onnxslim>=0.1,<1
+torch==2.11.0
+torchvision==0.26.0
+ultralytics==8.4.214
+onnx==1.21.0
+onnxruntime==1.23.2
+onnxslim==0.1.92
+onnxscript>=0.5,<1

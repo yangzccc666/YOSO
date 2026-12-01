@@ -1,5 +1,7 @@
 # YOLO项目平台
 
+后续构建默认集成 CPU 版 Python AI 环境，支持本地 PT/ONNX 推理、自动标注和 YOLO26 导出。发布检查会使用安装包中的工作进程执行推理、XML 写入和 ONNX 导出。Linux x64 内置 STAR 打包工具；Windows/macOS 版本仍需对应系统的厂商工具。Docker 量化仍依赖现有量化容器。
+
 ## v26.1.11
 
 修复 Windows ONNX 导出等待与乱码，新增抽帧拼音命名、项目图片和训练增强参数。见 [更新说明](docs/RELEASE-v26.1.11.md)。
