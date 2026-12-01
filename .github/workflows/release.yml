@@ -92,6 +92,21 @@ jobs:
         if: runner.os == 'Windows'
         run: python -m unittest tests.test_video_progress tests.test_remote_yolo_paths -q
 
+      - name: Verify Linux STAR tool cannot execute natively on Windows
+        if: runner.os == 'Windows'
+        shell: python
+        run: |
+          import subprocess
+          from pathlib import Path
+          tool = Path("vendor/star/linux-x86_64/package_tool").resolve()
+          try:
+              subprocess.run([str(tool)], check=False, timeout=10)
+          except OSError as error:
+              assert error.winerror == 193, repr(error)
+              print("STAR_PLATFORM_TEST: Linux ELF rejected with WinError 193, as expected")
+          else:
+              raise RuntimeError("Unexpected native execution of a Linux binary")
+
       - name: Build desktop application
         run: python -m PyInstaller --noconfirm --clean packaging/yolo_data_platform.spec
 

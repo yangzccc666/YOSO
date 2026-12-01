@@ -1,7 +1,10 @@
 # Full desktop AI environment. CPU torch/torchvision are installed first by CI.
 -r requirements-build.txt
-torch==2.11.0
-torchvision==0.26.0
+torch==2.11.0; sys_platform != "darwin" or platform_machine != "x86_64"
+torch==2.2.2; sys_platform == "darwin" and platform_machine == "x86_64"
+torchvision==0.26.0; sys_platform != "darwin" or platform_machine != "x86_64"
+torchvision==0.17.2; sys_platform == "darwin" and platform_machine == "x86_64"
+numpy<2; sys_platform == "darwin" and platform_machine == "x86_64"
 ultralytics==8.4.214
 onnx==1.21.0
 onnxruntime==1.23.2

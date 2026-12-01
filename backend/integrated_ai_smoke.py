@@ -11,7 +11,6 @@ def main():
         folder = Path(temporary)
         os.environ.update(
             YOLO_CONFIG_DIR=str(folder / "settings"), YOLO_AUTOINSTALL="false",
-            PROCESSING_VIEW_YOLO_PYTHON=sys.executable,
         )
         import numpy as np
         import onnx
@@ -21,10 +20,16 @@ def main():
         from PIL import Image
         from ultralytics import YOLO
         from .handlers import RunContext
-        from .local_pt_inference import detect_local_model_labels
+        from .local_pt_inference import detect_local_model_labels, _find_yolo_python
         from .jetson_onnx_export import _run_process, run_jetson_onnx_export
         from .worker_runtime import worker_command
 
+        assert _find_yolo_python() == Path(sys.executable).resolve(), "AI runtime selected an external Python"
+        if getattr(sys, "frozen", False):
+            import ultralytics
+            runtime_root = Path(sys._MEIPASS).resolve()
+            for module in (torch, torchvision, onnx, ort, ultralytics):
+                assert Path(module.__file__).resolve().is_relative_to(runtime_root), f"External library: {module.__name__}"
         torch.set_num_threads(2)
         image = folder / "sample.png"
         Image.fromarray(np.zeros((64, 64, 3), dtype=np.uint8)).save(image)
