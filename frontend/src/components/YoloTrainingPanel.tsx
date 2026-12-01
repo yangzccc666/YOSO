@@ -66,6 +66,12 @@ const fieldGroups: Array<{ title: string; description: string; fields: TrainingF
       { id: 'workers', label: '数据线程 workers', type: 'number', help: '每个训练进程的数据加载线程数。过高可能占满 CPU 或共享内存。', range: '≥ 0，常用 4–16' },
       { id: 'project', label: '训练输出目录 project', browse: 'directory', help: '训练结果的父目录；最终结果保存在 project/name 下。' },
       { id: 'run_name', label: '本次训练名称 name', help: '本次实验子目录名。留空时平台自动生成 yolo26_日期_时间。' },
+      { id: 'fliplr', label: '水平翻转概率 fliplr', type: 'number', step: 'any', help: '训练图片左右翻转的概率。固定工位有明确左右关系时可设置为 0。', range: '0–1，0 关闭，1 每次翻转' },
+      { id: 'flipud', label: '垂直翻转概率 flipud', type: 'number', step: 'any', help: '训练图片上下翻转的概率。固定相机视角下可按现场是否存在倒置画面设置。', range: '0–1，0 关闭，1 每次翻转' },
+      { id: 'degrees', label: '随机旋转角度 degrees', type: 'number', step: 'any', help: '随机旋转的最大角度，实际从负值到正值之间采样，例如 3 表示 -3° 到 +3°。', range: '0–180 度，0 关闭' },
+      { id: 'shear', label: '随机剪切角度 shear', type: 'number', step: 'any', help: '随机剪切变换的最大角度，会使图像倾斜。按实际视角变化幅度设置。', range: '0–180 度，0 关闭' },
+      { id: 'perspective', label: '透视变换幅度 perspective', type: 'number', step: 'any', help: '控制随机透视变换的幅度，数值越大变形越明显。固定视角可设置为 0。', range: '0–0.001，0 关闭' },
+      { id: 'mosaic', label: '马赛克拼图概率 mosaic', type: 'number', step: 'any', help: '将多张训练图片拼成一张的概率，可增加目标位置与尺度变化。临近训练结束时还受 close_mosaic 控制。', range: '0–1，0 关闭，1 每次使用' },
     ],
   },
 ]

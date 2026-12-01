@@ -103,7 +103,9 @@ def main() -> int:
     output.parent.mkdir(parents=True, exist_ok=True)
     if exported != output:
         shutil.move(str(exported), str(output))
+    print(f"正在读取导出的 ONNX 并校验：{output}", flush=True)
     model_onnx = onnx.load(str(output))
+    print("正在检查 ONNX 计算图…", flush=True)
     onnx.checker.check_model(model_onnx)
     outputs = [value.name for value in model_onnx.graph.output]
     print(f"ONNX 检查通过，输出节点 {len(outputs)} 个：{outputs}", flush=True)

@@ -1,3 +1,4 @@
+import {ProjectText} from './ProjectImages'
 import {useEffect, useState} from 'react'
 import {Folder, GripVertical, Plus} from 'lucide-react'
 import {api, change, lineage, levels, scopeName, tabs, type Catalog, type Detail, type Entry, type Field, type Kind, type Node} from './model'
@@ -152,8 +153,8 @@ export function ProjectWorkspace() {
           <small role="status">{notice || visible.length+' 条记录'}</small></div>
         <div className="project-entries">{visible.map(r=><article key={r.id}>
           <div><h4>{r.data.name || r.data.category}</h4><small>{scopeName(nodes,r.node)}</small></div>
-          {kind==='assessment' ? <><p>{r.data.question}</p>{r.data.solution && <p>{r.data.solution}</p>}<small>风险 {r.data.risk} · {r.data.status}</small></> :
-            <><p className="project-path">{r.data.path || '待填写路径'}</p><small>{[r.data.type,r.data.environment,r.data.host,r.data.note].filter(Boolean).join(' · ')}</small></>}
+          {kind==='assessment' ? <><p><ProjectText project={project} text={r.data.question || ''}/></p>{r.data.solution && <p><ProjectText project={project} text={r.data.solution}/></p>}<small>风险 {r.data.risk} · {r.data.status}</small></> :
+            <><p className="project-path">{r.data.path || '待填写路径'}</p><small>{[r.data.type,r.data.environment,r.data.host].filter(Boolean).join(' · ')}</small>{r.data.note && <ProjectText project={project} text={r.data.note}/>}</>}
           <div className="project-actions">{kind==='asset' && <button disabled={!r.data.path} onClick={()=>void copy(r.data.path)}>复制路径</button>}
             <button disabled={busy} onClick={()=>setEditing(r)}>编辑</button><button disabled={busy} onClick={()=>removeRecord(r)}>删除</button></div>
         </article>)}</div>

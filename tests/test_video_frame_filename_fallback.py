@@ -12,7 +12,7 @@ import numpy as np
 from backend.catalog import FunctionCatalog
 from backend.handlers import RunContext
 from backend.video_frame_resources import VideoFrameResourcePool
-from backend.video_frames import _english_identifier, _video_filename_identity, run_video_frames
+from backend.video_frames import _english_identifier, _source_filename_component, _video_filename_identity, run_video_frames
 
 
 class VideoFrameFilenameFallbackTests(unittest.TestCase):
@@ -42,25 +42,25 @@ class VideoFrameFilenameFallbackTests(unittest.TestCase):
         return run_video_frames(RunContext("video_frames", {"video_folder" if folder else "video_file": source, "output_folder": self.root / "output"},
                                           {"target_fps": 2, "parallel_workers": 2, **parameters}, lambda _: None))
 
-    def test_blank_or_absent_identifiers_use_original_chinese_video_name_once(self):
+    def test_blank_identifiers_use_pinyin_video_name_once(self):
         source = self.video("工位1_光线变化.mp4")
         original = source.read_bytes()
         for parameters in ({}, {"project_code": "", "scene_code": "  "}):
             result = self.extract(source, **parameters)
-            self.assertEqual(result["projectCode"], source.stem)
-            self.assertEqual(result["sceneCode"], source.stem)
+            self.assertEqual(result["projectCode"], "gong_wei_1_guang_xian_bian_hua")
+            self.assertEqual(result["sceneCode"], "gong_wei_1_guang_xian_bian_hua")
             folder = Path(result["outputFolders"][0])
-            self.assertTrue(folder.name.startswith("工位1_光线变化_video01_fps2_"))
+            self.assertTrue(folder.name.startswith("gong_wei_1_guang_xian_bian_hua_video01_fps2_"))
             names = sorted(file.name for file in folder.glob("*.jpg"))
-            self.assertEqual(names, ["工位1_光线变化_video01_fps2_t000000000ms_f00000000.jpg", "工位1_光线变化_video01_fps2_t000000500ms_f00000005.jpg"])
+            self.assertEqual(names, ["gong_wei_1_guang_xian_bian_hua_video01_fps2_t000000000ms_f00000000.jpg", "gong_wei_1_guang_xian_bian_hua_video01_fps2_t000000500ms_f00000005.jpg"])
             self.assertEqual(result["imageCount"], 2)
         self.assertEqual(source.read_bytes(), original)
         self.assertEqual(len(list((self.root / "output").iterdir())), 2)
 
     def test_one_identifier_blank_and_explicit_identifiers_preserve_old_rules(self):
         source = self.video("Line1 工位2.v2.mp4")
-        for parameters, expected in (({"project_code": "TCL"}, "tcl_Line1 工位2.v2_video01"),
-                                     ({"scene_code": "Station 2"}, "Line1 工位2.v2_station_2_video01"),
+        for parameters, expected in (({"project_code": "TCL"}, "tcl_Line1_gong_wei_2_v2_video01"),
+                                     ({"scene_code": "Station 2"}, "Line1_gong_wei_2_v2_station_2_video01"),
                                      ({"project_code": "TCL", "scene_code": "Station 2"}, "tcl_station_2_video01")):
             with self.subTest(parameters=parameters):
                 result = self.extract(source, **parameters)
@@ -77,18 +77,18 @@ class VideoFrameFilenameFallbackTests(unittest.TestCase):
         self.assertEqual(len(set(result["outputFolders"])), 3)
         for detail in result["details"]:
             source = Path(detail["video"])
-            self.assertEqual(detail["projectCode"], source.stem)
-            self.assertEqual(detail["sceneCode"], source.stem)
-            self.assertEqual(detail["englishPrefix"], f"{source.stem}_video{detail['index']:02d}")
+            self.assertEqual(detail["projectCode"], _source_filename_component(source.stem))
+            self.assertEqual(detail["sceneCode"], _source_filename_component(source.stem))
+            self.assertEqual(detail["englishPrefix"], f"{_source_filename_component(source.stem)}_video{detail['index']:02d}")
 
     def test_other_sampling_modes_keep_video_name_and_sampling_information(self):
         source = self.video("测试视频.mp4")
         interval = self.extract(source, extraction_mode="按时间间隔", interval_sec=0.5)
         self.assertEqual(interval["details"][0]["samplingTag"], "every0p5s_fps2")
-        self.assertTrue(all(path.name.startswith("测试视频_video01_every0p5s_fps2_") for path in Path(interval["outputFolders"][0]).glob("*.jpg")))
+        self.assertTrue(all(path.name.startswith("ce_shi_shi_pin_video01_every0p5s_fps2_") for path in Path(interval["outputFolders"][0]).glob("*.jpg")))
         priority = self.extract(source, extraction_mode="工序时间段高密度", priority_time_ranges="0-0.5", priority_fps=10, background_fps=2, priority_max_images=5)
         self.assertEqual(priority["imageCount"], 5)
-        self.assertTrue(all(path.name.startswith("测试视频_video01_priority10_bg2_") for path in Path(priority["outputFolders"][0]).glob("*.jpg")))
+        self.assertTrue(all(path.name.startswith("ce_shi_shi_pin_video01_priority10_bg2_") for path in Path(priority["outputFolders"][0]).glob("*.jpg")))
 
     def test_optional_but_nonempty_english_identifiers_are_still_validated(self):
         for value in (None, "", "  "):
@@ -100,11 +100,19 @@ class VideoFrameFilenameFallbackTests(unittest.TestCase):
 
     def test_source_filename_sanitization_and_long_unicode_names(self):
         _, _, prefix = _video_filename_identity(Path("/tmp/Line 1: test?.mp4"), "", "", 1)
-        self.assertEqual(prefix, "Line 1_ test__video01")
+        self.assertEqual(prefix, "Line_1_test_video01")
         project, scene, prefix = _video_filename_identity(Path("工" * 80 + ".mp4"), "a" * 48, "", 123)
         self.assertEqual(project, "a" * 48)
         self.assertLessEqual(len(scene.encode("utf-8")), 96)
         self.assertLess(len((prefix + "_every0p5s_fps2_t000000500ms_f00000005.jpg").encode("utf-8")), 255)
+
+
+    def test_pinyin_and_separators_are_normalized(self):
+        self.assertEqual(_source_filename_component("渗透2号线-工位1_beike_20261116"),
+                         "shen_tou_2_hao_xian_gong_wei_1_beike_20261116")
+        self.assertEqual(_source_filename_component("TCL — 工位（2） . test--x"),
+                         "TCL_gong_wei_2_test_x")
+        self.assertEqual(_source_filename_component("___---"), "video")
 
     def test_catalog_existing_labels_updated_without_changing_defaults(self):
         storage = self.root / "functions.json"

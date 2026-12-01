@@ -78,12 +78,14 @@ export function RemoteTensorRTBuildPanel(props: Props) {
     let cancelled = false
     let timer: number | undefined
     const poll = async () => {
+      let pollDelay = 3000
       try {
         const next = await getTensorRTQueue()
+        pollDelay = next.runningCount || next.queuedCount ? 800 : 3000
         if (!cancelled) applyQueue(next)
       } catch (cause) {
         if (!cancelled) setQueueError(cause instanceof Error ? cause.message : '读取构建队列失败')
-      } finally { if (!cancelled) timer = window.setTimeout(poll, 800) }
+      } finally { if (!cancelled) timer = window.setTimeout(poll, pollDelay) }
     }
     void poll()
     return () => { cancelled = true; window.clearTimeout(timer) }

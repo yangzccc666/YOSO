@@ -222,7 +222,7 @@ class AdapterProgressTests(unittest.TestCase):
             self.assertTrue(opened_streams and all(stream.closed for stream in opened_streams))
             destination = destination.resolve()
             for path in pictures:
-                self.assertIn('渗透2号线', path.name)
+                self.assertIn('shen_tou_2_hao_xian', path.name)
                 self.assertTrue(path.resolve().is_relative_to(destination), str(path))
                 decoded = cv2.imdecode(np.frombuffer(path.read_bytes(), dtype=np.uint8), cv2.IMREAD_COLOR)
                 self.assertEqual(decoded.shape, (48, 64, 3))

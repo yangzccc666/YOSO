@@ -88,6 +88,7 @@ DEFAULT_TRAINING_VALUES: dict[str, Any] = {
 TRAIN_ARGUMENT_ORDER = [
     "data", "model", "epochs", "patience", "imgsz", "batch", "workers",
     "device", "project", "run_name", "amp",
+    "fliplr", "flipud", "degrees", "shear", "perspective", "mosaic",
 ]
 
 INTEGER_RANGES = {

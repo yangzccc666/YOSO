@@ -1105,7 +1105,14 @@ class CatalogTests(unittest.TestCase):
         self.assertNotIn("cos_lr=True", command)
         self.assertNotIn("optimizer=SGD", command)
         self.assertIn('amp=True', command)
-        self.assertEqual(len(command), 14)
+        self.assertEqual(len(command), 20)
+        defaults = dict(fliplr=0.0, flipud=0.0, degrees=3.0, shear=0.0, perspective=0.0, mosaic=0.0)
+        for key, value in defaults.items():
+            self.assertIn(f"{key}={value}", command)
+        custom = dict(fliplr=0.3, flipud=0.1, degrees=2.0, shear=1.0, perspective=0.0002, mosaic=0.5)
+        adjusted = build_training_command({**DEFAULT_TRAINING_VALUES, **custom, "device": "2"})
+        for key, value in custom.items():
+            self.assertIn(f"{key}={value}", adjusted)
 
     def test_yolo_training_name_is_generated_only_for_execution(self) -> None:
         self.assertEqual(DEFAULT_TRAINING_VALUES["run_name"], "")

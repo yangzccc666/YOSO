@@ -141,13 +141,17 @@ def _english_identifier(value: Any, label: str) -> str:
 
 
 def _source_filename_component(name: str) -> str:
-    source = re.sub(r'[<>:"/\\|?*\x00-\x1f\x7f]', "_", name).strip().rstrip(". ")
-    # Leave room for an explicit identifier, sampling tag, timestamps and frame index.
-    return source.encode("utf-8")[:96].decode("utf-8", errors="ignore").rstrip(". ") or "video"
+    from pypinyin import lazy_pinyin
+
+    # Phrase-aware pronunciation, without tones. Non-Chinese chunks keep their case.
+    transliterated = "_".join(lazy_pinyin(name))
+    source = re.sub(r"[^A-Za-z0-9]+", "_", transliterated).strip("_")
+    # Leave room for sampling tags, timestamps and frame indices on Windows.
+    return source[:96].rstrip("_") or "video"
 
 
 def _video_filename_identity(video: Path, project: str, scene: str, index: int) -> tuple[str, str, str]:
-    """Resolve blank identifiers per video, keeping its original case and Chinese name."""
+    """Resolve blank identifiers using the video name in pinyin."""
     source = _source_filename_component(video.stem)
     resolved_project, resolved_scene = project or source, scene or source
     parts = [resolved_project, resolved_scene] if project or scene else [source]
@@ -295,7 +299,7 @@ def run_video_frames(context: RunContext) -> dict[str, Any]:
 
     limit_description = f"每个视频最多 {max_images} 张" if max_images is not None else "不限制图片总数"
     context.report(f"已递归扫描输入文件夹，共找到 {len(videos)} 个 MP4 视频；抽帧方式：{mode_message}，{limit_description}")
-    context.report(f"输出命名：项目 {project_code or '使用各自视频文件名'}；场景 {scene_code or '使用各自视频文件名'}。两项均留空时视频名只保留一份。")
+    context.report(f"输出命名：项目 {project_code or '使用各自视频文件名'}；场景 {scene_code or '使用各自视频文件名'}。中文视频名转为无声调拼音，连接符统一为下划线；两项均留空时视频名只保留一份。")
     context.report(
         f"有效区间：{start_time_sec:g} 秒 至 "
         f"{f'{end_time_sec:g} 秒' if end_time_sec is not None else '视频结尾'}；"

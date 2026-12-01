@@ -359,7 +359,10 @@ class AppHandler(BaseHTTPRequestHandler):
         return True
 
     def log_message(self, format: str, *args: Any) -> None:
-        if self.path.startswith("/api/tasks/active"):
+        # BaseHTTPRequestHandler reports access logs as (request, status, size).
+        # Keep errors and actions visible while successful status polling stays quiet.
+        status = str(args[1]) if len(args) >= 3 else ""
+        if self.command == "GET" and self.path.startswith("/api/") and status in {"200", "204", "304"}:
             return
         print(f"[YOLO项目平台] {self.address_string()} - {format % args}")
 
@@ -422,6 +425,21 @@ class AppHandler(BaseHTTPRequestHandler):
             return
         if parsed.path.startswith("/api/worklog/"):
             self.serve_worklog(parsed)
+            return
+        if parsed.path.startswith("/api/project-images/"):
+            from backend import project_images
+            try:
+                _, _, _, project, key = parsed.path.split("/")
+                path = project_images.locate(project_workspace, project, key)
+                body = path.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/" + ("jpeg" if path.suffix == ".jpg" else path.suffix[1:]))
+                self.send_header("X-Content-Type-Options", "nosniff")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            except (ValueError, OSError) as exc:
+                self.send_json({"error": str(exc)}, 404)
             return
         if parsed.path == "/api/projects" or parsed.path.startswith("/api/projects/"):
             try:
@@ -564,6 +582,15 @@ class AppHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         try:
+            if self.path.startswith("/api/project-images/"):
+                from backend import project_images
+                length = int(self.headers.get("Content-Length", 0))
+                if not 0 < length <= project_images.MAX_BYTES:
+                    self.close_connection = True
+                    raise ValueError("单张图片大小须在 16 MB 以内。")
+                self.send_json(project_images.store(project_workspace, self.path.split("/")[-1],
+                                                    self.rfile.read(length)), 201)
+                return
             payload = self.read_json()
             if self.path == "/api/worklog/dates":
                 self.send_json(worklog.create_date(payload.get("work_date")), 201)

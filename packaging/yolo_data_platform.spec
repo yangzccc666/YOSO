@@ -12,7 +12,7 @@ from PyInstaller.utils.hooks import collect_all, collect_submodules, copy_metada
 
 ROOT = Path(SPECPATH).parent
 APP_NAME = "YOLO-Data-Platform"
-VERSION = os.environ.get("RELEASE_VERSION", "v26.1.9").removeprefix("v")
+VERSION = os.environ.get("RELEASE_VERSION", "v26.1.10").removeprefix("v")
 PROFILE = os.environ.get("YOLO_BUILD_PROFILE", "standard").strip()
 AI_MODULES = ("torch", "torchvision", "ultralytics", "onnx", "onnxruntime", "onnxslim")
 if PROFILE not in {"standard", "ai"}:
@@ -25,6 +25,10 @@ if PROFILE == "ai":
         raise SystemExit("AI build cannot proceed with missing packages: " + ", ".join(missing))
 
 extra_datas, extra_binaries, extra_hidden = collect_all("imageio_ffmpeg")
+pinyin_datas, pinyin_binaries, pinyin_hidden = collect_all("pypinyin")
+extra_datas.extend(pinyin_datas)
+extra_binaries.extend(pinyin_binaries)
+extra_hidden.extend(pinyin_hidden)
 ime_packaged_relative = None
 if sys.platform.startswith("linux"):
     from PySide6.QtCore import qVersion

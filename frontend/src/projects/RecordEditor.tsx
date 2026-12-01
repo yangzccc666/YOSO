@@ -1,3 +1,4 @@
+import {ImageEditor} from './ProjectImages'
 import {useEffect, useRef, useState} from 'react'
 import {ApiError, change, scopeName, type Entry, type Detail, type Catalog} from './model'
 import {ProjectDialog} from './ProjectDialog'
@@ -14,6 +15,7 @@ export function RecordEditor({initial, project, detail, catalog, onSaved, close,
   const [composing, setComposing] = useState(false)
   const current = useRef(initial), saved = useRef(initial)
   const busy = useRef(false), timer = useRef<ReturnType<typeof setTimeout>>()
+  const uploads = useRef(0)
   const ime = useRef(false)
   const dirty = () => current.current !== saved.current
   const assessment = initial.kind === 'assessment'
@@ -83,6 +85,7 @@ export function RecordEditor({initial, project, detail, catalog, onSaved, close,
     return () => window.removeEventListener('beforeunload', warn)
   }, [])
   async function leave() {
+    if (uploads.current) {setStatus('正在保存图片…');return}
     if (busy.current) {setStatus('正在保存…'); return}
     if (!dirty() || await save()) {close(); return}
     if (window.confirm('仍有未保存的修改。放弃这些修改并关闭？')) close()
@@ -95,9 +98,9 @@ export function RecordEditor({initial, project, detail, catalog, onSaved, close,
       {controls.map(c => {
         const value = draft.data[c.key] || ''
         const update = (text:string) => edit({...current.current,data:{...current.current.data,[c.key]:text}})
+        if(c.multiline) return <div key={c.key}>{c.label}<ImageEditor value={value} update={update} project={project} pending={delta=>{uploads.current+=delta}}/></div>
         return <label key={c.key}>{c.label}
-          {c.multiline ? <textarea rows={3} value={value} onChange={e=>update(e.target.value)}/> :
-            c.choices ? <select value={value} onChange={e=>update(e.target.value)}>
+          {c.choices ? <select value={value} onChange={e=>update(e.target.value)}>
               {(!value || detail.fields.some(f=>f.id===c.key)) && <option value="">请选择</option>}
               {c.choices.map(v=><option key={v}>{v}</option>)}</select> :
             <input value={value} list={c.suggest ? 'project-list-'+c.key : undefined} onChange={e=>update(e.target.value)}/>}

@@ -276,10 +276,12 @@ export default function App() {
   useEffect(() => {
     let disposed = false
     let timer: number | undefined
+    let pollDelay = 3000
     const refresh = async () => {
       try {
         const requestedAt = performance.now()
         const tasks = await getActiveTask()
+        pollDelay = tasks.length ? 800 : 3000
         if (disposed) return
         for (const task of tasks) {
           if ((task.functionId === 'video_frames' || task.kind === 'remote-build') && !backgroundTasks.current.has(task.id)) {
@@ -319,7 +321,7 @@ export default function App() {
       } catch {
         // The main request will surface server errors.
       } finally {
-        if (!disposed) timer = window.setTimeout(refresh, 800)
+        if (!disposed) timer = window.setTimeout(refresh, pollDelay)
       }
     }
     void refresh()

@@ -7,18 +7,20 @@ import io
 import math
 import os
 import queue
+import re
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 from typing import Any
 
 from .handlers import RunContext, register_handler
 from .local_pt_inference import _find_yolo_python
 from .local_pt_worker import receive as receive_worker_packet
+from .annotation_process import stop_worker
 from .task_manager import TaskCancelled
 from .worker_runtime import worker_command
 
@@ -185,58 +187,76 @@ def _configuration(
     }
 
 
+EXPORT_HEARTBEAT_SECONDS = 15
+EXPORT_EXIT_TIMEOUT_SECONDS = 10
+
+
 def _run_process(command: list[str], context: RunContext) -> None:
+    environment = os.environ.copy()
+    environment.update(PYTHONIOENCODING="utf-8", PYTHONUTF8="1", PYTHONUNBUFFERED="1")
     process = subprocess.Popen(
-        command,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-        bufsize=1,
-        start_new_session=True,
+        command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, encoding="utf-8", errors="replace", env=environment,
+        bufsize=1, start_new_session=os.name != "nt",
     )
-    output_queue: queue.Queue[str | None] = queue.Queue()
+    output_queue: queue.Queue[tuple[str, str]] = queue.Queue()
     recent: list[str] = []
 
     def read_output() -> None:
-        assert process.stdout is not None
-        for line in process.stdout:
-            output_queue.put(line.rstrip())
-        output_queue.put(None)
+        try:
+            assert process.stdout is not None
+            for line in process.stdout:
+                output_queue.put(("line", line.rstrip()))
+        except Exception as exc:
+            output_queue.put(("error", str(exc)))
+        finally:
+            output_queue.put(("eof", ""))
 
-    threading.Thread(target=read_output, name="jetson-onnx-export-log", daemon=True).start()
-    closed = False
+    reader = threading.Thread(target=read_output, name="jetson-onnx-export-log", daemon=True)
+    reader.start()
+    started = last_notice = last_output = time.monotonic()
+    closed_at = None
+    exited_at = None
     try:
-        while not closed or process.poll() is None:
+        while True:
             context.check_cancelled()
+            now = time.monotonic()
+            if now - last_notice >= EXPORT_HEARTBEAT_SECONDS:
+                context.report(
+                    f"ONNX 导出进程仍在运行：已运行 {int(now-started)} 秒，"
+                    f"距上一条日志 {int(now-last_output)} 秒。")
+                last_notice = now
+            return_code = process.poll()
+            if return_code is not None:
+                exited_at = exited_at or now
+                if closed_at is not None:
+                    break
+                if now - exited_at >= EXPORT_EXIT_TIMEOUT_SECONDS:
+                    raise RuntimeError("导出进程已退出，但日志管道未关闭，请检查环境中的子进程。")
+            if closed_at is not None and now - closed_at >= EXPORT_EXIT_TIMEOUT_SECONDS:
+                raise RuntimeError("导出日志管道已关闭，但进程未退出，请检查导出环境。")
             try:
-                line = output_queue.get(timeout=0.2)
+                kind, line = output_queue.get(timeout=0.2)
             except queue.Empty:
                 continue
-            if line is None:
-                closed = True
+            if kind == "error":
+                raise RuntimeError(f"ONNX 导出日志读取失败：{line}")
+            if kind == "eof":
+                closed_at = time.monotonic()
             elif line:
+                last_output = time.monotonic()
+                line = re.sub(r"\x1b\[[0-?]*[ -/]*[@-~]", "", line)
                 recent.append(line)
                 del recent[:-20]
                 context.report(line)
-        return_code = process.wait()
         if return_code != 0:
             detail = recent[-1] if recent else f"退出码 {return_code}"
             raise RuntimeError(f"Jetson ONNX 导出失败：{detail}")
-    except TaskCancelled:
-        if process.poll() is None:
-            try:
-                os.killpg(process.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            try:
-                process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                process.wait(timeout=5)
-        raise
+    finally:
+        stop_worker(process)
+        reader.join(timeout=2)
+        if not reader.is_alive() and process.stdout is not None:
+            process.stdout.close()
 
 
 def _export_one(config: dict[str, Any], context: RunContext) -> None:
@@ -273,6 +293,7 @@ def _export_one(config: dict[str, Any], context: RunContext) -> None:
         if not temporary_output.is_file() or temporary_output.stat().st_size == 0:
             raise RuntimeError("导出进程已结束，但没有生成有效的 ONNX 文件。")
         temporary_output.replace(config["output"])
+        context.report(f'ONNX 已保存：{config["output"]}')
 
 
 def run_jetson_onnx_export(context: RunContext) -> dict[str, Any]:

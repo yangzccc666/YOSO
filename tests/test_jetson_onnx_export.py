@@ -147,6 +147,64 @@ class JetsonOnnxExportTests(unittest.TestCase):
         self.assertEqual(result["modelFamily"], "YOLOv5")
         self.assertEqual((self.root / "v5.onnx").read_bytes(), b"yolov5-onnx")
 
+class ExportProcessTests(unittest.TestCase):
+    def supervise(self, code, logs, cancel=lambda: None):
+        import sys
+        from types import SimpleNamespace
+        from backend.jetson_onnx_export import _run_process
+        _run_process([sys.executable, "-u", "-c", code],
+                     SimpleNamespace(report=logs.append, check_cancelled=cancel))
+
+    def test_utf8_and_invalid_bytes_finish_and_remove_terminal_colors(self):
+        import os
+        logs = []
+        with patch.dict(os.environ, {"PYTHONIOENCODING": "gbk"}):
+            self.supervise(
+                "import sys; print('正在加载：中文.pt'); "
+                "sys.stdout.buffer.write(b'bad:\\xff\\n'); "
+                "print('\\x1b[34mONNX export success\\x1b[0m')", logs)
+        self.assertIn("正在加载：中文.pt", logs)
+        self.assertTrue(any("\ufffd" in line for line in logs))
+        self.assertIn("ONNX export success", logs)
+        self.assertFalse(any("\x1b" in line for line in logs))
+
+    def test_reader_failure_raises_and_stops_worker(self):
+        from unittest.mock import Mock
+        import backend.jetson_onnx_export as worker
+        class BrokenPipe:
+            def __iter__(self):
+                raise OSError("pipe failure")
+            def close(self):
+                pass
+        process = Mock(stdout=BrokenPipe())
+        process.poll.return_value = None
+        with patch.object(worker.subprocess, "Popen", return_value=process), patch.object(worker, "stop_worker") as stop:
+            with self.assertRaisesRegex(RuntimeError, "日志读取失败.*pipe failure"):
+                self.supervise("", [])
+            stop.assert_called_once_with(process)
+
+    def test_exit_error_and_cancellation_are_observable(self):
+        import time
+        from backend.task_manager import TaskCancelled
+        with self.assertRaisesRegex(RuntimeError, "模型不兼容"):
+            self.supervise("import sys; print('模型不兼容'); sys.exit(7)", [])
+        started = time.monotonic()
+        logs = []
+        def cancel():
+            if time.monotonic() - started > .3:
+                raise TaskCancelled("stop")
+        with patch("backend.jetson_onnx_export.EXPORT_HEARTBEAT_SECONDS", .05):
+            with self.assertRaises(TaskCancelled):
+                self.supervise("import time; time.sleep(60)", logs, cancel)
+        self.assertLess(time.monotonic() - started, 5)
+        self.assertTrue(any("仍在运行" in line for line in logs))
+
+    @unittest.skipIf(__import__("os").name == "nt", "Closing Windows CRT descriptors has different handle semantics")
+    def test_closed_pipe_does_not_wait_forever(self):
+        with patch("backend.jetson_onnx_export.EXPORT_EXIT_TIMEOUT_SECONDS", .1):
+            with self.assertRaisesRegex(RuntimeError, "管道已关闭"):
+                self.supervise("import os,time; os.close(1); os.close(2); time.sleep(60)", [])
+
 
 if __name__ == "__main__":
     unittest.main()
