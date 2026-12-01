@@ -191,7 +191,7 @@ class ExportProcessTests(unittest.TestCase):
         started = time.monotonic()
         logs = []
         def cancel():
-            if time.monotonic() - started > .3:
+            if any("仍在运行" in line for line in logs) or time.monotonic() - started > 3:
                 raise TaskCancelled("stop")
         with patch("backend.jetson_onnx_export.EXPORT_HEARTBEAT_SECONDS", .05):
             with self.assertRaises(TaskCancelled):
